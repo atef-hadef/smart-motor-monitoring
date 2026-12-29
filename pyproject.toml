@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smart-motor-monitoring"
-version = "0.1.0"
-description = "Industrial motor monitoring: virtual PLC, OPC UA, historian and anomaly detection"
+version = "0.2.0"
+description = "Predictive maintenance for small factories: PLC, OPC UA, anomaly detection, work orders"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

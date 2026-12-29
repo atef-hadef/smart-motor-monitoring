@@ -11,29 +11,29 @@
           "detected": 10,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 32.4,
-          "median_lead_before_trip_min": 45.7
+          "median_delay_min": 33.4,
+          "median_lead_before_trip_min": 46.7
         },
         "cooling_failure": {
           "detected": 10,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 45.4,
-          "median_lead_before_trip_min": 25.8
+          "median_delay_min": 53.4,
+          "median_lead_before_trip_min": 6.8
         },
         "overload": {
           "detected": 10,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 50.9,
-          "median_lead_before_trip_min": 11.7
+          "median_delay_min": 54.7,
+          "median_lead_before_trip_min": 8.4
         },
         "phase_imbalance": {
           "detected": 10,
           "alarm_before_onset": 0,
-          "plc_trips": 0,
-          "median_delay_min": 76.8,
-          "median_lead_before_trip_min": null
+          "plc_trips": 1,
+          "median_delay_min": 73.8,
+          "median_lead_before_trip_min": 54.4
         }
       }
     },
@@ -56,86 +56,152 @@
           "median_lead_before_trip_min": null
         },
         "overload": {
-          "detected": 3,
+          "detected": 0,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 52.7,
-          "median_lead_before_trip_min": 4.6
+          "median_delay_min": null,
+          "median_lead_before_trip_min": null
         },
         "phase_imbalance": {
-          "detected": 4,
-          "alarm_before_onset": 1,
-          "plc_trips": 0,
-          "median_delay_min": 109.8,
-          "median_lead_before_trip_min": null
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 1,
+          "median_delay_min": 36.7,
+          "median_lead_before_trip_min": 58.5
         }
       }
     },
     "iforest_residuals": {
-      "false_alarms": 1,
-      "false_alarms_per_100h": 1.7,
+      "false_alarms": 0,
+      "false_alarms_per_100h": 0.0,
       "faults": {
         "bearing_wear": {
-          "detected": 9,
+          "detected": 7,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 34.3,
-          "median_lead_before_trip_min": 43.4
+          "median_delay_min": 63.2,
+          "median_lead_before_trip_min": 16.5
         },
         "cooling_failure": {
-          "detected": 3,
-          "alarm_before_onset": 1,
+          "detected": 2,
+          "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 26.7,
-          "median_lead_before_trip_min": 51.8
+          "median_delay_min": 33.5,
+          "median_lead_before_trip_min": 36.4
         },
         "overload": {
           "detected": 3,
-          "alarm_before_onset": 1,
+          "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 21.6,
-          "median_lead_before_trip_min": 46.6
+          "median_delay_min": 58.1,
+          "median_lead_before_trip_min": 7.5
         },
         "phase_imbalance": {
           "detected": 10,
-          "alarm_before_onset": 1,
-          "plc_trips": 0,
-          "median_delay_min": 34.6,
-          "median_lead_before_trip_min": null
+          "alarm_before_onset": 0,
+          "plc_trips": 1,
+          "median_delay_min": 19.2,
+          "median_lead_before_trip_min": 78.8
         }
       }
     },
     "mahalanobis_residuals": {
-      "false_alarms": 3,
-      "false_alarms_per_100h": 5.1,
+      "false_alarms": 0,
+      "false_alarms_per_100h": 0.0,
       "faults": {
         "bearing_wear": {
           "detected": 10,
           "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 9.1,
-          "median_lead_before_trip_min": 69.6
+          "median_delay_min": 10.8,
+          "median_lead_before_trip_min": 68.8
         },
         "cooling_failure": {
           "detected": 10,
-          "alarm_before_onset": 1,
+          "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 22.2,
-          "median_lead_before_trip_min": 52.1
+          "median_delay_min": 22.3,
+          "median_lead_before_trip_min": 45.2
         },
         "overload": {
           "detected": 10,
-          "alarm_before_onset": 1,
+          "alarm_before_onset": 0,
           "plc_trips": 10,
-          "median_delay_min": 42.8,
-          "median_lead_before_trip_min": 37.3
+          "median_delay_min": 54.6,
+          "median_lead_before_trip_min": 7.3
         },
         "phase_imbalance": {
           "detected": 10,
-          "alarm_before_onset": 2,
-          "plc_trips": 0,
-          "median_delay_min": 11.0,
-          "median_lead_before_trip_min": null
+          "alarm_before_onset": 0,
+          "plc_trips": 1,
+          "median_delay_min": 7.2,
+          "median_lead_before_trip_min": 91.5
+        }
+      }
+    }
+  },
+  "diagnosis": {
+    "at_alarm": {
+      "cases": 40,
+      "correct_cause": 38,
+      "time_estimates": 24,
+      "median_abs_error_min": 21.4,
+      "confusion": {
+        "bearing_wear": {
+          "overload": 0,
+          "cooling_failure": 0,
+          "bearing_wear": 10,
+          "phase_imbalance": 0
+        },
+        "cooling_failure": {
+          "overload": 0,
+          "cooling_failure": 10,
+          "bearing_wear": 0,
+          "phase_imbalance": 0
+        },
+        "overload": {
+          "overload": 10,
+          "cooling_failure": 0,
+          "bearing_wear": 0,
+          "phase_imbalance": 0
+        },
+        "phase_imbalance": {
+          "overload": 0,
+          "cooling_failure": 0,
+          "bearing_wear": 2,
+          "phase_imbalance": 8
+        }
+      }
+    },
+    "30_min_later": {
+      "cases": 33,
+      "correct_cause": 33,
+      "time_estimates": 21,
+      "median_abs_error_min": 21.3,
+      "confusion": {
+        "bearing_wear": {
+          "overload": 0,
+          "cooling_failure": 0,
+          "bearing_wear": 10,
+          "phase_imbalance": 0
+        },
+        "cooling_failure": {
+          "overload": 0,
+          "cooling_failure": 10,
+          "bearing_wear": 0,
+          "phase_imbalance": 0
+        },
+        "overload": {
+          "overload": 3,
+          "cooling_failure": 0,
+          "bearing_wear": 0,
+          "phase_imbalance": 0
+        },
+        "phase_imbalance": {
+          "overload": 0,
+          "cooling_failure": 0,
+          "bearing_wear": 0,
+          "phase_imbalance": 10
         }
       }
     }

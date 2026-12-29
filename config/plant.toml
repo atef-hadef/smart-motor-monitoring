@@ -1,0 +1,82 @@
+# Demo workshop. Costs are illustrative: replace them with your own figures (TND).
+# downtime_cost: lost margin per hour of stop
+# *_hours / *_repair: duration and cost of an emergency vs a planned repair
+
+[[machine]]
+id = "P101"
+name = "Pompe eau glacée"
+seed = 21
+downtime_cost = 900
+emergency_hours = 6
+planned_hours = 2
+emergency_repair = 2200
+planned_repair = 900
+
+[[machine]]
+id = "C201"
+name = "Compresseur d'air"
+seed = 22
+downtime_cost = 1500
+emergency_hours = 8
+planned_hours = 3
+emergency_repair = 4500
+planned_repair = 1800
+
+[[machine]]
+id = "V301"
+name = "Ventilateur extraction"
+seed = 23
+downtime_cost = 300
+emergency_hours = 4
+planned_hours = 1.5
+emergency_repair = 1200
+planned_repair = 500
+
+[[machine]]
+id = "B401"
+name = "Convoyeur principal"
+seed = 24
+downtime_cost = 1200
+emergency_hours = 5
+planned_hours = 2
+emergency_repair = 1800
+planned_repair = 700
+
+[[machine]]
+id = "M501"
+name = "Mélangeur"
+seed = 25
+downtime_cost = 700
+emergency_hours = 6
+planned_hours = 2.5
+emergency_repair = 2600
+planned_repair = 1100
+
+[[machine]]
+id = "P102"
+name = "Pompe process"
+seed = 26
+downtime_cost = 800
+emergency_hours = 5
+planned_hours = 2
+emergency_repair = 2000
+planned_repair = 850
+
+# Faults injected by the demo (process seconds).
+[[scenario]]
+machine = "C201"
+fault = "bearing_wear"
+onset = 420
+ramp = 3600
+
+[[scenario]]
+machine = "V301"
+fault = "cooling_failure"
+onset = 600
+ramp = 2400
+
+[[scenario]]
+machine = "B401"
+fault = "phase_imbalance"
+onset = 1200
+ramp = 5400

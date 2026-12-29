@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .detection import Detector, Persistence, extract, rule_flags
+from .diagnosis import SIGNATURES, TimeToTrip
 from .motor import FAULTS
 from .simulation import Scenario, run_scenario
 
@@ -18,7 +19,7 @@ LIVE_KIND = "mahalanobis_residuals"
 # Disjoint seeds = different machines. "dev" was used to choose the method;
 # "test" machines are only used for the published numbers.
 TRAIN_SEED, CAL_SEED = 1000, 2000
-SPLIT_SEEDS = {"dev": (3000, 4000), "test": (8000, 9000)}
+SPLIT_SEEDS = {"dev": (3000, 4000), "test": (18000, 19000)}
 
 
 def alarms(flags: np.ndarray) -> np.ndarray:
@@ -104,13 +105,54 @@ def evaluate(
     return result
 
 
+def evaluate_diagnosis(detector: Detector, split: str = "test", n_fault: int = 10) -> dict:
+    """Is the named cause right, and how good is the time estimate?"""
+    fault_seed = SPLIT_SEEDS[split][1]
+    checks = {"at_alarm": 0, "30_min_later": 1800}
+    confusion = {c: {f: dict.fromkeys(SIGNATURES, 0) for f in FAULTS[1:]} for c in checks}
+    errors: dict[str, list[float]] = {c: [] for c in checks}
+    for f, fault in enumerate(FAULTS[1:]):
+        for i in range(n_fault):
+            r = prepare(Scenario(fault_seed + 100 * f + i, fault=fault))
+            t = r["df"]["time"].to_numpy()[r["idx"]]
+            a = alarms(detector.score(r["x"]) > detector.threshold) & (t >= r["sc"].onset)
+            if not a.any():
+                continue
+            first = int(a.argmax())
+            trend, rows = TimeToTrip(), r["df"].iloc[r["idx"]].to_dict("records")
+            estimates = []
+            for row in rows:
+                trend.update(row)
+                estimates.append(trend.estimate())
+            for name, wait in checks.items():
+                k = first + wait
+                if k >= len(rows):
+                    continue
+                confusion[name][fault][detector.explain(r["x"][k]).fault] += 1
+                if r["df"]["trip"].iloc[-1] and estimates[k] is not None:
+                    real = (t[-1] - t[k]) / 60
+                    errors[name].append(abs(estimates[k] - real))
+    out = {}
+    for name, table in confusion.items():
+        total = sum(sum(row.values()) for row in table.values())
+        right = sum(table[f][f] for f in table)
+        out[name] = {
+            "cases": total,
+            "correct_cause": right,
+            "time_estimates": len(errors[name]),
+            "median_abs_error_min": round(float(np.median(errors[name])), 1) if errors[name] else None,
+            "confusion": table,
+        }
+    return out
+
+
 def plot(detectors: dict[str, Detector], path: Path) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    r = prepare(Scenario(9100, fault="cooling_failure"))
+    r = prepare(Scenario(19100, fault="cooling_failure"))
     det = detectors[LIVE_KIND]
     t = r["df"]["time"] / 60
     ts = t.to_numpy()[r["idx"]]
@@ -154,9 +196,10 @@ def main() -> None:
     if args.train_only:
         return
     result = evaluate(detectors, args.split)
+    result["diagnosis"] = evaluate_diagnosis(detectors[LIVE_KIND], args.split)
     args.reports.mkdir(exist_ok=True)
     (args.reports / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
-    plot(detectors, args.reports / "cooling_failure.png")
+    plot(detectors, Path("assets/cooling_failure.png"))
     print(json.dumps(result, indent=2))
 
 

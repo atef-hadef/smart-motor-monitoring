@@ -13,6 +13,7 @@ from sklearn.ensemble import IsolationForest
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
+from .diagnosis import Diagnosis, diagnose
 from .motor import NOMINAL_CURRENT_A, NOMINAL_SPEED_RPM
 from .plc import Limits, State
 
@@ -20,13 +21,20 @@ THERMAL_TAUS = (120.0, 600.0, 1800.0)  # s
 SMOOTHING = 30.0  # s
 WARMUP = 120  # s in RUNNING before the detector is armed
 PERSISTENCE = 60  # s: an alarm needs a full minute above threshold
-SIGNALS = ("speed", "current", "temperature", "ambient", "vibration")
+N_SIGNALS = 5  # first feature columns: smoothed signals. The rest: heating history.
 
 
 class FeatureExtractor:
     """Streaming features at 1 Hz. The same code runs offline and live (no train/serve skew)."""
 
-    names = ("speed", "current", "temp_rise", "vibration", *(f"heat_{int(t)}" for t in THERMAL_TAUS))
+    names = (
+        "speed",
+        "current",
+        "temp_rise",
+        "vibration",
+        "unbalance",
+        *(f"heat_{int(t)}" for t in THERMAL_TAUS),
+    )
 
     def __init__(self) -> None:
         self.heat = np.zeros(len(THERMAL_TAUS))
@@ -39,7 +47,13 @@ class FeatureExtractor:
         # Low-pass filtered I2: what the winding temperature should follow.
         self.heat += (amps**2 - self.heat) / np.array(THERMAL_TAUS)
         x = np.array(
-            [s["speed"] / NOMINAL_SPEED_RPM, amps, s["temperature"] - s["ambient"], s["vibration"]]
+            [
+                s["speed"] / NOMINAL_SPEED_RPM,
+                amps,
+                s["temperature"] - s["ambient"],
+                s["vibration"],
+                s["unbalance"],
+            ]
         )
         self.running = self.running + 1 if s["state"] == State.RUNNING else 0
         if self.running <= 1 or self.smooth is None:
@@ -88,17 +102,17 @@ class Detector:
         self.threshold = float("inf")
 
     def residuals(self, x: np.ndarray) -> np.ndarray:
-        """Columns: current ratio, unexplained temperature rise (K), unexplained vibration."""
-        temp_res = x[:, 2] - self.temp_model.predict(x[:, 4:])
+        """Current ratio, unexplained temperature (K), unexplained vibration, unbalance (%)."""
+        temp_res = x[:, 2] - self.temp_model.predict(x[:, N_SIGNALS:])
         vib_res = x[:, 3] - self.vib_model.predict(x[:, :2])
-        return np.column_stack([x[:, 1], temp_res, vib_res])
+        return np.column_stack([x[:, 1], temp_res, vib_res, x[:, 4]])
 
     def _inputs(self, x: np.ndarray) -> np.ndarray:
-        return x[:, :4] if self.kind == "iforest_raw" else self.residuals(x)
+        return x[:, :N_SIGNALS] if self.kind == "iforest_raw" else self.residuals(x)
 
     def fit(self, x: np.ndarray) -> Detector:
         """x: healthy data only. No fault example is needed."""
-        self.temp_model.fit(x[:, 4:], x[:, 2])
+        self.temp_model.fit(x[:, N_SIGNALS:], x[:, 2])
         self.vib_model.fit(x[:, :2], x[:, 3])
         self.model.fit(self.scaler.fit_transform(self._inputs(x)))
         return self
@@ -109,6 +123,11 @@ class Detector:
         if self.kind == "mahalanobis_residuals":
             return np.sqrt(self.model.mahalanobis(z))
         return -self.model.score_samples(z)
+
+    def explain(self, x: np.ndarray) -> Diagnosis:
+        """Probable cause for one feature vector."""
+        res = self.residuals(x.reshape(1, -1))
+        return diagnose(res[0], self.scaler.transform(res)[0])
 
     def calibrate(self, x: np.ndarray, quantile: float = 0.999) -> None:
         """Threshold from healthy machines that were not used for training."""

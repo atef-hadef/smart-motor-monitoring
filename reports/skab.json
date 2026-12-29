@@ -1,0 +1,37 @@
+{
+  "experiments": 34,
+  "mahalanobis": {
+    "tuning_valve1": {
+      "f1": 0.86,
+      "far_percent": 15.0,
+      "mar_percent": 15.6
+    },
+    "held_out_valve2_other": {
+      "f1": 0.8,
+      "far_percent": 28.4,
+      "mar_percent": 17.0
+    },
+    "all": {
+      "f1": 0.83,
+      "far_percent": 21.8,
+      "mar_percent": 16.3
+    }
+  },
+  "three_sigma": {
+    "tuning_valve1": {
+      "f1": 0.77,
+      "far_percent": 65.3,
+      "mar_percent": 3.0
+    },
+    "held_out_valve2_other": {
+      "f1": 0.76,
+      "far_percent": 60.4,
+      "mar_percent": 7.3
+    },
+    "all": {
+      "f1": 0.76,
+      "far_percent": 62.8,
+      "mar_percent": 5.2
+    }
+  }
+}

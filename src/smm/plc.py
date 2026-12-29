@@ -121,13 +121,15 @@ class MotorController:
             if m.speed < 20.0:
                 self.state = State.IDLE
 
-    def warnings(self, m: Measurements) -> list[str]:
-        lim = self.limits
-        if self.state != State.RUNNING:
-            return []
-        checks = {
-            "current": m.current > lim.current_warn,
-            "temperature": m.temperature > lim.temperature_warn,
-            "vibration": m.vibration > lim.vibration_warn,
-        }
-        return [name for name, active in checks.items() if active]
+
+def warnings(state: int, m: Measurements, limits: Limits | None = None) -> list[str]:
+    """Warning limits exceeded while running. They inform the operator and never stop the motor."""
+    lim = limits or Limits()
+    if state != State.RUNNING:
+        return []
+    checks = {
+        "courant": m.current > lim.current_warn,
+        "température": m.temperature > lim.temperature_warn,
+        "vibration": m.vibration > lim.vibration_warn,
+    }
+    return [name for name, active in checks.items() if active]

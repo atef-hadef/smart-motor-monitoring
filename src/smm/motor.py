@@ -19,6 +19,7 @@ class Measurements:
     temperature: float  # degC, winding
     ambient: float  # degC
     vibration: float  # mm/s RMS
+    unbalance: float = 1.0  # %, current unbalance between phases
 
 
 class Motor:
@@ -30,6 +31,7 @@ class Motor:
         self.thermal_tau = 600.0 * vary(0.85, 1.15)
         self.temp_rise = 65.0 * vary(0.93, 1.07)
         self.base_vibration = 0.55 * vary(0.85, 1.15)
+        self.base_unbalance = vary(0.6, 1.4)
         self.ambient_mean = vary(18.0, 32.0)
         self.load_phase = vary(0.0, 2 * math.pi)
         self.load_period = vary(1800.0, 4200.0)
@@ -94,4 +96,5 @@ class Motor:
             temperature=self.temperature + n(0, 0.3),
             ambient=self.ambient_mean + n(0, 0.3),
             vibration=max(0.0, self.vibration * (1 + n(0, 0.06)) + abs(n(0, 0.02))),
+            unbalance=max(0.0, self.base_unbalance + 12 * self._sev("phase_imbalance") + n(0, 0.1)),
         )

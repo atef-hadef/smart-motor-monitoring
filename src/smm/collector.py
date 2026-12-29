@@ -1,4 +1,4 @@
-"""OPC UA client: reads the PLC, scores each sample, stores it, logs alarms."""
+"""OPC UA client: reads every PLC, scores samples, stores them and opens work orders."""
 
 from __future__ import annotations
 
@@ -10,96 +10,149 @@ from pathlib import Path
 
 from asyncua import Client, ua
 
+from .config import Machine, load
 from .detection import Detector, FeatureExtractor, Persistence
+from .diagnosis import FAULT_OF_TRIP, LABELS, Diagnosis, TimeToTrip, priority
 from .motor import Measurements
-from .plc import MotorController, State, Trip
+from .plc import State, Trip, warnings
 from .server import ENDPOINT, NAMESPACE, node_id
 from .storage import Historian
 
 FIELDS = {
     "time": "Time", "state": "State", "trip": "Trip", "speed": "Speed", "current": "Current",
     "temperature": "Temperature", "ambient": "Ambient", "vibration": "Vibration",
+    "unbalance": "Unbalance",
 }  # fmt: skip
+SIGNALS = ("speed", "current", "temperature", "ambient", "vibration", "unbalance")
+REFRESH = 60  # samples between two updates of an open work order
+PRUNE = 1000
 log = logging.getLogger("smm.collector")
 
 
 class Pipeline:
-    """Turns raw samples into scored rows and alarm events. No I/O except the historian."""
+    """One machine: raw samples in, scored rows, events and work orders out."""
 
-    def __init__(self, detector: Detector, store: Historian) -> None:
-        self.detector, self.store = detector, store
-        self.features, self.persistence = FeatureExtractor(), Persistence()
-        self.prev = {"state": None, "trip": 0, "anomaly": False, "warnings": set()}
-        self._limits = MotorController()
+    def __init__(self, machine: Machine, detector: Detector, store: Historian) -> None:
+        self.machine, self.detector, self.store = machine, detector, store
+        self._reset_detection()
+        self.features = FeatureExtractor()
+        self.state: int | None = None
+        self.trip = 0
+        self.warned: set[str] = set()
+        self.count = 0
+
+    def _reset_detection(self) -> None:
+        self.persistence, self.trend, self.anomaly = Persistence(), TimeToTrip(), False
 
     def process(self, s: dict) -> dict:
+        self.count += 1
         x = self.features.update(s)
-        score, anomaly = None, False
+        score, minutes, was = None, None, self.anomaly
         if x is None:
-            self.persistence = Persistence()
+            self._reset_detection()
         else:
             score = float(self.detector.score(x.reshape(1, -1))[0])
-            anomaly = self.persistence.update(score > self.detector.threshold)
-        row = {**s, "score": score, "anomaly": int(anomaly)}
+            self.anomaly = self.persistence.update(score > self.detector.threshold)
+            self.trend.update(s)
+            minutes = self.trend.estimate() if self.anomaly else None
+        row = {
+            **s, "machine": self.machine.id, "score": score,
+            "anomaly": int(self.anomaly), "minutes_left": minutes,
+        }  # fmt: skip
         self.store.add_sample(row)
-        self._events(s, x, anomaly)
+        self._journal(s)
+        self._work_order(s, x, was, minutes)
+        self.state, self.trip = s["state"], s["trip"]
+        if self.count % PRUNE == 0:
+            self.store.prune(self.machine.id)
         return row
 
-    def _events(self, s: dict, x, anomaly: bool) -> None:
-        t, prev = s["time"], self.prev
-        if s["state"] != prev["state"]:
-            self.store.add_event(t, "state", f"State: {State(s['state']).name}")
-        if s["trip"] and s["trip"] != prev["trip"]:
-            self.store.add_event(t, "trip", f"PLC trip: {Trip(s['trip']).name}")
-        if anomaly and not prev["anomaly"]:
-            self.store.add_event(t, "anomaly", f"Early warning: {self.explain(x)}")
-        self._limits.state = State(s["state"])
-        m = Measurements(*(s[k] for k in ("speed", "current", "temperature", "ambient", "vibration")))
-        # Warnings are journalled once per run, so noise around a limit cannot flood the log.
-        known = prev["warnings"] if s["state"] == State.RUNNING else set()
-        for name in set(self._limits.warnings(m)) - known:
-            self.store.add_event(t, "warning", f"High {name}")
-            known = known | {name}
-        self.prev = {"state": s["state"], "trip": s["trip"], "anomaly": anomaly, "warnings": known}
+    def _event(self, s: dict, kind: str, message: str) -> None:
+        self.store.add_event(self.machine.id, s["time"], kind, message)
 
-    def explain(self, x) -> str:
-        """Name the residual furthest from its healthy value."""
-        x = x.reshape(1, -1)
-        res = self.detector.residuals(x)[0]
-        z = self.detector.scaler.transform(res.reshape(1, -1))[0]
-        i = int(abs(z).argmax())
-        return (
-            f"unusual current ({res[0]:.0%} of nominal)",
-            f"temperature {res[1]:+.1f} K vs expected for this load",
-            f"vibration {res[2]:+.2f} mm/s vs expected for this load",
-        )[i]
+    def _journal(self, s: dict) -> None:
+        if s["state"] != self.state:
+            self._event(s, "état", State(s["state"]).name)
+        if s["trip"] and s["trip"] != self.trip:
+            self._event(s, "arrêt automate", Trip(s["trip"]).name)
+        # Limits are journalled once per run, so noise around one cannot flood the log.
+        if s["state"] != State.RUNNING:
+            self.warned = set()
+        for name in set(warnings(s["state"], Measurements(*(s[k] for k in SIGNALS)))) - self.warned:
+            self._event(s, "seuil", f"{name} élevé")
+            self.warned.add(name)
+
+    def _work_order(self, s: dict, x, was: bool, minutes: float | None) -> None:
+        # An emergency stop is an operator decision, not a breakdown.
+        tripped = bool(s["trip"]) and s["trip"] != Trip.EMERGENCY_STOP
+        new_alarm = self.anomaly and not was
+        new_trip = tripped and s["trip"] != self.trip
+        if not (new_alarm or new_trip or self.count % REFRESH == 0):
+            return
+        order = self.store.active_order(self.machine.id)
+        if order:
+            if new_trip or (tripped and not order["tripped"]):
+                self.store.refresh_order(order["id"], tripped=1, priority=1, minutes_left=0)
+            elif self.anomaly:
+                d = self.detector.explain(x)
+                self.store.refresh_order(
+                    order["id"], fault=d.fault, evidence=d.evidence, minutes_left=minutes,
+                    priority=priority(minutes, bool(order["tripped"])),
+                )  # fmt: skip
+        elif new_alarm or new_trip:
+            if new_trip:
+                fault = FAULT_OF_TRIP.get(Trip(s["trip"]), "unknown")
+                d = Diagnosis(fault, f"arrêt par l'automate : {Trip(s['trip']).name}")
+            else:
+                d = self.detector.explain(x)
+                self._event(s, "alerte précoce", f"{LABELS[d.fault]} : {d.evidence}")
+            self.store.open_order(
+                {
+                    "machine": self.machine.id, "time": s["time"], "fault": d.fault,
+                    "evidence": d.evidence, "priority": priority(minutes, new_trip),
+                    "minutes_left": 0 if new_trip else minutes, "tripped": int(new_trip),
+                    "cost": self.machine.avoidable_cost,
+                }
+            )  # fmt: skip
 
 
 async def collect(
-    endpoint: str, pipeline: Pipeline, period: float = 1.0, max_samples: int | None = None
+    endpoint: str, pipelines: list[Pipeline], period: float = 1.0, max_samples: int | None = None
 ) -> None:
     """One sample per process second. A stalled heartbeat raises ConnectionError."""
+    width = len(FIELDS)
+    store = pipelines[0].store
     async with Client(endpoint) as client:
         ns = await client.get_namespace_index(NAMESPACE)
-        nodes = [client.get_node(node_id(n, ns)) for n in FIELDS.values()]
-        log.info("connected to %s", endpoint)
+        nodes = [
+            client.get_node(node_id(p.machine.id, name, ns))
+            for p in pipelines
+            for name in FIELDS.values()
+        ]
+        log.info("connected to %s, %d machines", endpoint, len(pipelines))
         last_time, stalled, count = -1.0, 0.0, 0
+        loop = asyncio.get_running_loop()
+        deadline = loop.time()
         while max_samples is None or count < max_samples:
-            sample = dict(zip(FIELDS, await client.read_values(nodes), strict=True))
-            if sample["time"] - last_time >= 0.95:
-                pipeline.process(sample)
-                last_time, stalled, count = sample["time"], 0.0, count + 1
+            values = await client.read_values(nodes)  # one request for the whole workshop
+            if values[0] - last_time >= 0.95:
+                for i, pipe in enumerate(pipelines):
+                    chunk = values[i * width : (i + 1) * width]
+                    pipe.process(dict(zip(FIELDS, chunk, strict=True)))
+                store.commit()
+                last_time, stalled, count = values[0], 0.0, count + 1
             else:
                 stalled += period
                 if stalled > max(5.0, 5 * period):
                     raise ConnectionError("PLC heartbeat stalled")
-            await asyncio.sleep(period)
+            deadline = max(deadline + period, loop.time())
+            await asyncio.sleep(deadline - loop.time())
 
 
-async def run_forever(endpoint: str, pipeline: Pipeline, period: float) -> None:
+async def run_forever(endpoint: str, pipelines: list[Pipeline], period: float) -> None:
     while True:
         try:
-            await collect(endpoint, pipeline, period)
+            await collect(endpoint, pipelines, period)
         except (OSError, ConnectionError, TimeoutError, ua.UaError) as exc:
             log.warning("link lost (%s), retrying in 3 s", exc or type(exc).__name__)
             await asyncio.sleep(3)
@@ -108,6 +161,7 @@ async def run_forever(endpoint: str, pipeline: Pipeline, period: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--endpoint", default=ENDPOINT)
+    ap.add_argument("--config", help="plant description (TOML)")
     ap.add_argument("--db", type=Path, default=Path("data/historian.db"))
     ap.add_argument("--model", type=Path, default=Path("models/detector.joblib"))
     ap.add_argument("--speedup", type=float, default=1.0, help="must match the server")
@@ -116,9 +170,10 @@ def main() -> None:
         ap.error(f"{args.model} not found, run: python -m smm.evaluate --train-only")
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
     log.setLevel(logging.INFO)
-    pipeline = Pipeline(Detector.load(args.model), Historian(args.db))
+    store, detector = Historian(args.db), Detector.load(args.model)
+    pipelines = [Pipeline(m, detector, store) for m in load(args.config)[0]]
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(run_forever(args.endpoint, pipeline, 1.0 / args.speedup))
+        asyncio.run(run_forever(args.endpoint, pipelines, 1.0 / args.speedup))
 
 
 if __name__ == "__main__":
