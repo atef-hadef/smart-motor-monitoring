@@ -1,0 +1,143 @@
+{
+  "split": "test",
+  "healthy_hours": 59.3,
+  "runs_per_fault": 10,
+  "methods": {
+    "fixed_thresholds": {
+      "false_alarms": 0,
+      "false_alarms_per_100h": 0.0,
+      "faults": {
+        "bearing_wear": {
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 32.4,
+          "median_lead_before_trip_min": 45.7
+        },
+        "cooling_failure": {
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 45.4,
+          "median_lead_before_trip_min": 25.8
+        },
+        "overload": {
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 50.9,
+          "median_lead_before_trip_min": 11.7
+        },
+        "phase_imbalance": {
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 0,
+          "median_delay_min": 76.8,
+          "median_lead_before_trip_min": null
+        }
+      }
+    },
+    "iforest_raw": {
+      "false_alarms": 0,
+      "false_alarms_per_100h": 0.0,
+      "faults": {
+        "bearing_wear": {
+          "detected": 0,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": null,
+          "median_lead_before_trip_min": null
+        },
+        "cooling_failure": {
+          "detected": 0,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": null,
+          "median_lead_before_trip_min": null
+        },
+        "overload": {
+          "detected": 3,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 52.7,
+          "median_lead_before_trip_min": 4.6
+        },
+        "phase_imbalance": {
+          "detected": 4,
+          "alarm_before_onset": 1,
+          "plc_trips": 0,
+          "median_delay_min": 109.8,
+          "median_lead_before_trip_min": null
+        }
+      }
+    },
+    "iforest_residuals": {
+      "false_alarms": 1,
+      "false_alarms_per_100h": 1.7,
+      "faults": {
+        "bearing_wear": {
+          "detected": 9,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 34.3,
+          "median_lead_before_trip_min": 43.4
+        },
+        "cooling_failure": {
+          "detected": 3,
+          "alarm_before_onset": 1,
+          "plc_trips": 10,
+          "median_delay_min": 26.7,
+          "median_lead_before_trip_min": 51.8
+        },
+        "overload": {
+          "detected": 3,
+          "alarm_before_onset": 1,
+          "plc_trips": 10,
+          "median_delay_min": 21.6,
+          "median_lead_before_trip_min": 46.6
+        },
+        "phase_imbalance": {
+          "detected": 10,
+          "alarm_before_onset": 1,
+          "plc_trips": 0,
+          "median_delay_min": 34.6,
+          "median_lead_before_trip_min": null
+        }
+      }
+    },
+    "mahalanobis_residuals": {
+      "false_alarms": 3,
+      "false_alarms_per_100h": 5.1,
+      "faults": {
+        "bearing_wear": {
+          "detected": 10,
+          "alarm_before_onset": 0,
+          "plc_trips": 10,
+          "median_delay_min": 9.1,
+          "median_lead_before_trip_min": 69.6
+        },
+        "cooling_failure": {
+          "detected": 10,
+          "alarm_before_onset": 1,
+          "plc_trips": 10,
+          "median_delay_min": 22.2,
+          "median_lead_before_trip_min": 52.1
+        },
+        "overload": {
+          "detected": 10,
+          "alarm_before_onset": 1,
+          "plc_trips": 10,
+          "median_delay_min": 42.8,
+          "median_lead_before_trip_min": 37.3
+        },
+        "phase_imbalance": {
+          "detected": 10,
+          "alarm_before_onset": 2,
+          "plc_trips": 0,
+          "median_delay_min": 11.0,
+          "median_lead_before_trip_min": null
+        }
+      }
+    }
+  }
+}
