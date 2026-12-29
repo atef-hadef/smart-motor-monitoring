@@ -1,35 +1,44 @@
 # Smart Motor Monitoring
 
-**De l'automate au machine learning : un contrôleur virtuel pilote un moteur électrique, publie ses données en OPC UA, et un détecteur signale les pannes avant l'arrêt par l'automate.**
+**Maintenance prédictive pour petites usines : quelle machine réparer en premier, et combien coûte l'attente ?**
 
 [English version](README.md) · [Guide de compréhension](docs/GUIDE_FR.md)
 
-![Supervision avec alerte précoce](assets/dashboard.png)
+![Vue de l'atelier](assets/dashboard.png)
 
-> Toutes les données sont **simulées**. Aucun moteur ni automate physique n'a été utilisé.
+## Le problème
 
-## Fonctionnement
+Les petites usines réparent souvent leurs moteurs après l'arrêt. Les seuils fixes alertent tard, et un score d'anomalie seul ne dit pas au technicien quoi faire.
 
-1. Un modèle de moteur 7,5 kW simule vitesse, courant, température et vibration, avec 4 pannes possibles.
-2. Un automate virtuel gère le cycle de marche et les protections. La même logique existe en Structured Text.
-3. Un serveur OPC UA expose les mesures et les commandes.
-4. Un collecteur lit les données, calcule un score d'anomalie et remplit une base SQLite.
-5. Une supervision Streamlit affiche l'état, les tendances et les alarmes, et envoie les commandes.
+Ce projet couvre toute la chaîne, de l'automate à la réparation :
+
+1. **Détecter** une dérive avant les seuils de l'automate.
+2. **Expliquer** la cause probable et l'action à mener.
+3. **Prioriser** selon l'urgence et le coût évitable.
+4. **Apprendre du terrain :** chaque alerte finit « réparée » ou « fausse alerte », et seules les réparations confirmées comptent comme économies.
 
 ## Résultats
 
-40 essais avec panne et 59,3 h de marche saine, sur des machines simulées jamais vues.
+**Banc d'essai réel** ([SKAB](https://github.com/waico/SKAB), moteur et pompe, 34 expériences)
 
-| Méthode | Pannes détectées | Fausses alarmes |
-|---|---|---|
-| Seuils fixes | 40/40 | 0 |
-| Isolation Forest, signaux bruts | 7/40 | 0 |
-| Isolation Forest, résidus | 25/40 | 1 |
-| **Distance de Mahalanobis, résidus** | **40/40** | **3** |
+| Méthode | F1 | Fausses alarmes | Anomalies manquées |
+|---|---|---|---|
+| **Ce projet** | **0,83** | 21,8 % | 16,3 % |
+| Meilleur F1 du classement public | 0,78 | 13,6 % / 39,7 % | 28,0 % / 14,1 % |
+| Seuils à 3 écarts-types | 0,76 | 62,8 % | 5,2 % |
 
-Délai médian de détection, seuils fixes puis détecteur retenu : roulement 32,4 → 9,1 min ; refroidissement 45,4 → 22,2 min ; surcharge 50,9 → 42,8 min ; déséquilibre de phases 76,8 → 11,0 min.
+Réglages choisis sur 16 expériences. Sur les 18 autres, F1 = **0,80**.
 
-Le détecteur alerte plus tôt, mais avec quelques fausses alarmes. Il a aussi alerté avant le début de la panne dans 4 des 40 essais.
+**Atelier simulé** (40 essais avec panne, 59,3 h saines)
+
+| Délai médian | Roulement | Refroidissement | Surcharge | Déséquilibre | Fausses alarmes |
+|---|---|---|---|---|---|
+| Seuils fixes | 33,4 min | 53,4 min | 54,7 min | 73,8 min | 0 |
+| **Ce projet** | **10,8 min** | **22,3 min** | 54,6 min | **7,2 min** | 0 |
+
+- Cause correcte dans **38 cas sur 40**.
+- Aucun gain sur la surcharge.
+- Temps restant : indicatif, erreur médiane de 21 minutes.
 
 ## Lancer le projet
 
@@ -42,13 +51,14 @@ pip install -e ".[dev]"
 python -m smm.demo
 ```
 
-Clique sur **Start**, attends environ 30 s, puis injecte une panne.
+Les six moteurs démarrent seuls. La première alerte arrive après 3 à 4 minutes.
 
 ## Limites
 
-- Un vrai moteur donnerait des performances plus faibles, à mesurer.
-- Le bloc Structured Text est vérifié par un analyseur, mais n'a **pas encore** été exécuté dans CODESYS ou TIA Portal.
-- Le serveur OPC UA n'a ni authentification ni chiffrement : usage local uniquement.
-- L'arrêt d'urgence logiciel est une démonstration. Un vrai est câblé et certifié.
+- L'atelier et ses coûts sont simulés.
+- Sur le banc réel, le taux de fausses alarmes reste trop élevé pour un usage direct.
+- Le bloc Structured Text n'a **pas encore** été exécuté dans CODESYS ou TIA Portal.
+- OPC UA sans authentification ni chiffrement : usage local uniquement.
+- L'arrêt d'urgence logiciel est une démonstration.
 
 Licence MIT.
